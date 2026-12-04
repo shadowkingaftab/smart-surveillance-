@@ -6,15 +6,18 @@ import logging
 import threading
 
 from edge.ai_inference.pipeline import EdgeInferencePipeline
+from edge.ai_inference.snapshot_publisher import SnapshotPublisher
 from edge.camera_ingestion.camera_processor import CameraProcessor
 
 logger = logging.getLogger(__name__)
 
 
 class CameraInferenceWorker:
-    def __init__(self, camera: CameraProcessor, pipeline: EdgeInferencePipeline) -> None:
+    def __init__(self, camera: CameraProcessor, pipeline: EdgeInferencePipeline,
+                 publisher: SnapshotPublisher | None = None) -> None:
         self.camera = camera
         self.pipeline = pipeline
+        self.publisher = publisher
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_capture: float | None = None
@@ -40,6 +43,9 @@ class CameraInferenceWorker:
                 self._stop.wait(0.01)
                 continue
             captured_at, frame = captured
+            if self.publisher is not None:
+                # Publish the still before inference so it matches the analysed frame.
+                self.publisher.publish(self.camera.camera_id, frame, captured_at)
             fps = (
                 1.0 / (captured_at - self._last_capture)
                 if self._last_capture is not None and captured_at > self._last_capture else 0.0

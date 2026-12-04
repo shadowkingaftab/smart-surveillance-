@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sentinel · Site operations</title>
+  <style>
+    :root{
+      --ground:#191F27; --panel:#202832; --well:#141A21;
+      --line:#33404C; --line2:#29333E;
+      --plate:rgba(41,80,96,.30); --plate-line:rgba(74,124,143,.62);
+      --accent:#2B7FD4; --accent-soft:rgba(43,127,212,.14);
+      --ink:#E9EFF5; --ink2:rgba(233,239,245,.64); --ink3:rgba(233,239,245,.40);
+      --sev-high:#E3A379; --sev-crit:#E28A83;
+      --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{background:var(--ground);color:var(--ink);font:14px/1.38 ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+    button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+    .mono{font-family:var(--mono);font-size:11.5px;letter-spacing:-.01em}
+    .shell{height:100vh;display:flex;flex-direction:column;min-height:0}
+
+    .hdr{height:64px;flex:none;display:flex;align-items:center;padding:0 20px}
+    .brand{display:flex;align-items:center;gap:13px}
+    .wordmark{font-size:15px;font-weight:600;letter-spacing:.01em}
+    .vrule{width:1px;height:15px;background:var(--line)}
+    .site{font-size:14px;color:var(--ink2)}
+    .nav{display:flex;align-items:center;gap:25px;margin-left:38px}
+    .nav-item{font-size:14px;color:var(--ink2);padding-bottom:3px;border-bottom:1px solid transparent}
+    .nav-item.on{color:var(--ink);border-bottom-color:var(--accent)}
+    .nav-item:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+    .hdr-r{margin-left:auto;display:flex;align-items:center;gap:14px}
+    .op-k{font-size:12.5px;color:var(--ink3)}
+    .op-v{font-size:13px;padding-bottom:2px;border-bottom:1px solid var(--line);cursor:pointer}
+    .op-v:hover{border-bottom-color:var(--accent)}
+    .iconbtn{width:26px;height:26px;display:grid;place-items:center;color:var(--ink2);border:1px solid var(--line2);border-radius:4px}
+    .iconbtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6}
+
+    .main{flex:1 1 auto;min-height:0;padding:0 20px;display:flex;flex-direction:column}
+    .view{display:none;flex:1 1 auto;min-height:0}
+    .view.on{display:flex;flex-direction:column;min-height:0}
+    .site-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 436px;gap:16px}
+    .left,.right{display:flex;flex-direction:column;min-height:0;min-width:0}
+
+    .vhead{height:38px;flex:none;display:flex;align-items:baseline;gap:12px}
+    .vhead h1{font-size:20px;font-weight:600;letter-spacing:-.005em}
+    .vsub{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+    .chips{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+    .chip{font-size:11.5px;color:var(--ink2);border:1px solid var(--line2);border-radius:3px;padding:4px 9px}
+    .chip:hover{border-color:var(--line)}
+    .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+
+    .sp-head{height:40px;flex:none;display:flex;align-items:baseline;gap:12px}
+    .sp-head h1{font-size:20px;font-weight:600;letter-spacing:-.005em}
+    .sp-head .trk{font-family:var(--mono);font-size:11.5px;color:var(--ink3)}
+    .sp-head .r{margin-left:auto;display:flex;align-items:center;gap:16px}
+    .legend{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink3)}
+    .legend .k{width:7px;height:7px;border:1px solid var(--ink3);display:block}
+    .legend .k.obs{border-color:var(--accent);background:var(--accent-soft)}
+    .legend .k.alert{width:3px;height:9px;border:0;background:var(--sev-high)}
+
+    .schematic{position:relative;flex:0 1 auto;aspect-ratio:922 / 682;max-height:100%;min-height:0;background:var(--well);border:1px solid var(--line2);border-radius:8px;border-top-right-radius:14px;padding:12px;overflow:hidden}
+    .schematic svg{display:block;width:100%;height:100%}
+    .schematic .plan-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:12.5px;text-align:center;padding:24px;line-height:1.6}
+    .zname{font-size:11.5px;fill:rgba(233,239,245,.64)}
+    .zcorr{font-size:9.5px;fill:rgba(233,239,245,.40);letter-spacing:.06em}
+    .zlabel{font-size:10px;fill:rgba(233,239,245,.40);letter-spacing:.04em}
+    .floor{font-family:var(--mono);font-size:10.5px;fill:rgba(233,239,245,.40);letter-spacing:.04em}
+    .cid{font-family:var(--mono);font-size:11px;fill:rgba(233,239,245,.64)}
+    .cid.sel{fill:#E9EFF5}
+    .cid.off{fill:rgba(233,239,245,.40)}
+    .link{stroke:rgba(43,127,212,.9);stroke-width:1;stroke-dasharray:4 5}
+    .riser{stroke:rgba(43,127,212,.7);stroke-width:1}
+    .stop{fill:#7FB2E8}
+    .tcap{font-family:var(--mono);font-size:10px;fill:rgba(233,239,245,.40)}
+    .ttag{font-family:var(--mono);font-size:10px;fill:rgba(233,239,245,.64)}
+
+    .trackstrip{height:60px;flex:none;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line2);overflow:hidden}
+    .tk{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:.02em;padding:3px 7px;border:1px solid rgba(43,127,212,.5);border-radius:3px;white-space:nowrap}
+    .obs{display:flex;align-items:baseline;gap:8px;padding:5px 9px;border:1px solid var(--line2);border-radius:4px;white-space:nowrap}
+    .obs.on{border-color:var(--accent);background:var(--accent-soft)}
+    .obs .c{font-family:var(--mono);font-size:11px}
+    .obs .l{font-size:12.5px;color:var(--ink2)}
+    .obs .t{font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+    .obs-sep{color:var(--ink3)}
+    .trackstrip .none{font-size:12px;color:var(--ink3)}
+
+    .rail-head{height:30px;flex:none;display:flex;align-items:center;gap:9px}
+    .rail-head .t{font-size:13.5px;font-weight:600}
+    .rail-head .n{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+    .rail-head .a{margin-left:auto;font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:5px}
+    .rail-head .a svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6}
+
+    .mgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:126px 126px;gap:8px;margin-top:8px;flex:none}
+    .tile{position:relative;overflow:hidden;border:1px solid var(--line2);border-radius:4px;background:#0E1216;cursor:pointer}
+    .tile.on{border-color:var(--accent)}
+    .tile .frame{position:absolute;inset:0;display:grid;place-items:center;background:#0E1216}
+    .tile img{display:block;width:100%;height:100%;object-fit:cover}
+    .tile .ph{font-size:10.5px;color:var(--ink3);letter-spacing:.04em;text-align:center;padding:0 8px;line-height:1.5}
+    .tile .tag{position:absolute;left:6px;top:6px;font-family:var(--mono);font-size:10px;color:#F2F5F8;background:rgba(10,14,18,.74);padding:2px 5px;border-radius:2px}
+    .tile .sev{position:absolute;right:6px;top:6px;font-size:10px;font-weight:500;padding:2px 5px;border-radius:2px;background:rgba(10,14,18,.74)}
+    .sev.high{color:var(--sev-high)} .sev.critical{color:var(--sev-crit)}
+    .tile .z{position:absolute;left:7px;bottom:6px;font-size:11.5px;color:#EDF2F7;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+
+    .alerts{margin-top:14px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+    .ahead{height:34px;flex:none;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--line2)}
+    .ahead .t{font-size:13.5px;font-weight:600}
+    .ahead .n{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+    .ahead .f{margin-left:auto;font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:5px}
+    .ahead .f svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6}
+    .arows{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
+    .arow{width:100%;height:34px;display:grid;grid-template-columns:minmax(0,1fr) 128px 60px 50px;align-items:center;gap:10px;padding:0 2px;border-bottom:1px solid var(--line2)}
+    .arow:hover{background:rgba(32,40,50,.6)}
+    .arow.on{background:var(--panel)}
+    .arow .b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .arow.on .b{font-weight:500}
+    .arow .l{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .arow .t{font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+    .arow .s{font-size:11.5px;font-weight:500;text-align:right}
+    .arow.done{opacity:.55}
+    .empty{height:34px;display:flex;align-items:center;font-size:12.5px;color:var(--ink3)}
+
+    .decision{margin-top:14px;flex:none;display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:8px;padding:13px 14px}
+    .decision .t{font-size:10.5px;letter-spacing:.06em;color:var(--ink3)}
+    .kv{display:flex;align-items:baseline;gap:9px;margin-top:7px}
+    .kv .k{font-size:12px;color:var(--ink3);min-width:78px}
+    .kv .v{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .note{margin-top:12px;height:48px;width:100%;resize:none;border:1px solid var(--line2);border-radius:4px;background:var(--well);color:var(--ink);font:12.5px/1.4 inherit;padding:9px 10px;outline:none}
+    .note:focus{border-color:#4a6b8a}
+    .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .btn{height:42px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:13.5px;font-weight:500}
+    .btn-p{background:var(--accent);color:#fff}
+    .btn-p:disabled{background:rgba(43,127,212,.35);color:rgba(255,255,255,.6);cursor:not-allowed}
+    .btn-s{border:1px solid var(--line);color:var(--ink)}
+    .btn-s:disabled{color:var(--ink3);cursor:not-allowed}
+    .clip{margin-top:11px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);padding-top:10px;border-top:1px solid var(--line2)}
+    .clip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6}
+    .clip:disabled{color:var(--ink3);cursor:not-allowed}
+    .msg{font-size:11.5px;color:var(--ink3);margin-top:8px;min-height:15px;line-height:1.35}
+
+    .camgrid{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px;align-content:start}
+    .camtile{position:relative;aspect-ratio:16 / 9;border:1px solid var(--line2);border-radius:5px;overflow:hidden;background:#0E1216;cursor:pointer}
+    .camtile:hover{border-color:var(--line)}
+    .camtile.on{border-color:var(--accent)}
+    .camtile .frame{position:absolute;inset:0;display:grid;place-items:center}
+    .camtile img{display:block;width:100%;height:100%;object-fit:cover}
+    .camtile .ph{font-size:10.5px;color:var(--ink3);letter-spacing:.04em;text-align:center;padding:0 10px;line-height:1.5}
+    .camtile .tag{position:absolute;left:7px;top:6px;font-family:var(--mono);font-size:10px;color:#F2F5F8;background:rgba(10,14,18,.74);padding:2px 5px;border-radius:2px}
+    .camtile .meta{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;background:linear-gradient(to top,rgba(9,12,16,.94),rgba(9,12,16,0));display:flex;align-items:baseline;gap:8px}
+    .camtile .meta .z{font-size:12px;color:#EDF2F7}
+    .camtile .meta .f{margin-left:auto;font-family:var(--mono);font-size:10px;color:rgba(233,239,245,.55)}
+    .camtile .sev{position:absolute;right:7px;top:6px;font-size:10px;font-weight:500;padding:2px 5px;border-radius:2px;background:rgba(10,14,18,.74)}
+
+    .tracks{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 436px;gap:16px;margin-top:12px}
+    .trklist{border:1px solid var(--line2);border-radius:8px;overflow-y:auto;min-height:0;display:flex;flex-direction:column}
+    .trkfoot{margin-top:auto;flex:none;height:34px;display:flex;align-items:center;padding:0 12px;font-size:11px;color:var(--ink3);border-top:1px solid var(--line2);background:rgba(32,40,50,.5)}
+    .trkfoot .r{margin-left:auto;font-family:var(--mono);font-size:10.5px}
+    .trkhead{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:108px minmax(0,1fr) 108px 44px;gap:10px;align-items:center;height:32px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:10.5px;letter-spacing:.06em;color:var(--ink3)}
+    .trkhead .rr{text-align:right}
+    .trkrow{display:grid;grid-template-columns:108px minmax(0,1fr) 108px 44px;gap:10px;align-items:center;height:60px;width:100%;padding:0 12px;border-bottom:1px solid var(--line2);font-size:13px}
+    .trkrow:hover{background:rgba(32,40,50,.6)}
+    .trkrow.on{background:var(--panel);box-shadow:inset 2px 0 0 var(--accent)}
+    .trkrow .id{font-family:var(--mono);font-size:11px;color:var(--ink3);display:flex;align-items:center;gap:6px}
+    .trkrow.on .id{color:var(--ink)}
+    .trkrow .dotl{width:5px;height:5px;background:var(--accent);flex:none}
+    .trkrow .chain{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .trkrow .cams{font-family:var(--mono);font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .trkrow .locs{font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .trkrow .last{font-family:var(--mono);font-size:10.5px;color:var(--ink3);text-align:right}
+    .trkrow .n{font-family:var(--mono);font-size:10.5px;color:var(--ink3);text-align:right}
+    .trkdetail{border:1px solid var(--line2);border-radius:8px;padding:14px;overflow-y:auto;min-height:0}
+    .trkdetail .t{font-size:10.5px;letter-spacing:.06em;color:var(--ink3)}
+    .trkdetail .idbig{font-family:var(--mono);font-size:15px;margin-top:4px}
+    .trkdetail .state{font-size:11.5px;color:var(--ink2);margin-top:3px}
+    .obsnode{display:flex;gap:10px;padding:9px 0}
+    .obsnode .tm{font-family:var(--mono);font-size:10.5px;color:var(--ink3);width:62px;flex:none;padding-top:2px}
+    .obsnode .rail{display:flex;flex-direction:column;align-items:center;width:9px;flex:none}
+    .obsnode .sq{width:9px;height:9px;border:1px solid var(--accent);background:var(--well);flex:none}
+    .obsnode.last .sq{background:#7FB2E8}
+    .obsnode .ln{width:1px;flex:1;min-height:18px;background:rgba(43,127,212,.45);margin-top:3px}
+    .obsbody .cam{font-family:var(--mono);font-size:11.5px}
+    .obsbody .zone{font-size:12.5px;color:var(--ink2);margin-top:1px}
+    .obsbody .delta{font-size:10.5px;color:var(--ink3);margin-top:1px}
+    .trkdetail .planactions{margin-top:14px;padding-top:12px;border-top:1px solid var(--line2);display:flex;gap:8px}
+    .ghost{font-size:12px;border:1px solid var(--line);border-radius:3px;padding:5px 9px;color:var(--ink2)}
+    .ghost:hover{border-color:var(--accent);color:var(--ink)}
+
+    .altable{flex:0 1 auto;max-height:100%;overflow-y:auto;margin-top:12px;border:1px solid var(--line2);border-radius:8px}
+    .alfoot{height:34px;display:flex;align-items:center;padding:0 14px;font-size:11px;color:var(--ink3);border-top:1px solid var(--line2);background:rgba(32,40,50,.5)}
+    .alfoot .r{margin-left:auto;font-family:var(--mono);font-size:10.5px}
+    .alhead,.alrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 84px 92px 76px 190px;gap:12px;align-items:center;padding:0 14px;height:38px}
+    .alhead{position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line);font-size:10.5px;letter-spacing:.06em;color:var(--ink3)}
+    .alrow{width:100%;border-bottom:1px solid var(--line2);font-size:13px}
+    .alrow:hover{background:rgba(32,40,50,.6)}
+    .alrow.on{background:var(--panel);box-shadow:inset 2px 0 0 var(--accent)}
+    .alrow .beh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .alrow .zon,.alrow .camid{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .alrow .camid{font-family:var(--mono);font-size:11px}
+    .alrow .tm{font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+    .alrow .sev{font-size:11.5px;font-weight:500}
+    .reviewcell{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+    .mini{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:3px 7px;color:var(--ink2);white-space:nowrap}
+    .mini:hover{border-color:var(--accent);color:var(--ink)}
+    .mini.p{border-color:rgba(43,127,212,.55);color:#BFDCFB}
+    .revtxt{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .emptybig{padding:24px 18px;color:var(--ink3);font-size:12.5px;line-height:1.65;max-width:620px}
+
+    .ftr{height:28px;flex:none;display:flex;align-items:center;padding:0 20px;font-size:11px;color:var(--ink3)}
+    .ftr .r{margin-left:auto}
+    .ftr .feed{display:inline-flex;align-items:center;gap:6px}
+    .ftr .feed b{font-weight:500;color:var(--ink2)}
+
+    dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0;width:380px}
+    dialog::backdrop{background:rgba(8,11,15,.7)}
+    .dlg{padding:16px 18px}
+    .dlg h2{font-size:15px;font-weight:600}
+    .dlg p{font-size:12px;color:var(--ink3);margin-top:5px;line-height:1.5}
+    .dlg label{display:block;font-size:11.5px;color:var(--ink3);margin-top:13px}
+    .dlg input{width:100%;margin-top:5px;background:var(--well);border:1px solid var(--line2);border-radius:4px;color:var(--ink);font:13px/1.4 var(--mono);padding:8px 9px;outline:none}
+    .dlg input:focus{border-color:#4a6b8a}
+    .dlg .row{display:flex;gap:9px;margin-top:15px}
+    .dlg .row .btn{flex:1;height:36px;font-size:12.5px}
+    .dlg .err{color:var(--sev-crit);font-size:11.5px;margin-top:9px;min-height:14px}
+
+    @media (max-width:1279px){
+      body{overflow:auto}
+      .shell{height:auto}
+      .site-grid,.tracks{grid-template-columns:1fr}
+      .camgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .schematic{height:520px;flex:none}
+      .mgrid{grid-template-rows:150px 150px}
+      .alhead,.alrow{grid-template-columns:minmax(0,1.4fr) 90px 78px 60px 70px}
+      .alhead .camid,.alrow .camid{display:none}
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header class="hdr">
+    <div class="brand">
+      <span class="wordmark">Sentinel</span><span class="vrule"></span><span class="site" id="siteName">Site</span>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item on" data-view="site" aria-current="page">Site</button>
+      <button class="nav-item" data-view="cameras">Cameras</button>
+      <button class="nav-item" data-view="tracks">Tracks</button>
+      <button class="nav-item" data-view="alerts">Alerts</button>
+    </nav>
+    <div class="hdr-r">
+      <span class="op-k">Operator</span>
+      <button class="op-v" id="operatorBtn" title="Set operator and session token">Not signed in</button>
+      <button class="iconbtn" id="authBtn" aria-label="Session settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 7 2.6h.1A1.7 1.7 0 0 0 8.3 1V1a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 2.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1.1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- SITE -->
+    <div class="view on" id="viewSite">
+      <div class="site-grid">
+        <section class="left">
+          <div class="sp-head">
+            <h1>Site</h1><span class="trk" id="trackRef">no track selected</span>
+            <div class="r">
+              <span class="legend"><span class="k"></span>Camera</span>
+              <span class="legend"><span class="k obs"></span>Observed</span>
+              <span class="legend"><span class="k alert"></span>Alert</span>
+              <span class="legend"><span class="k" style="border-style:dashed"></span>Not configured</span>
+            </div>
+          </div>
+          <div class="schematic">
+            <svg id="plan" viewBox="0 0 922 682" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Site floor plan with camera positions"></svg>
+            <div class="plan-empty" id="planEmpty">Loading site plan…</div>
+          </div>
+          <div class="trackstrip" id="trackStrip"></div>
+        </section>
+
+        <section class="right">
+          <div class="rail-head">
+            <span class="t">Cameras</span><span class="n" id="wallCount">0 of 0</span>
+            <button class="a" id="refreshBtn" title="Refresh frames">
+              <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>Refresh
+            </button>
+          </div>
+          <div class="mgrid" id="wall"></div>
+
+          <div class="alerts">
+            <div class="ahead">
+              <span class="t">Alerts</span><span class="n" id="alertCount">0 open</span>
+              <button class="f" id="connectBtn">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/></svg><span id="connectLabel">Connect feed</span>
+              </button>
+            </div>
+            <div class="arows" id="alertRows"><div class="empty">Alert feed is not connected.</div></div>
+          </div>
+
+          <div class="decision">
+            <div class="t">Decision</div>
+            <div class="kv"><span class="k">Detection</span><span class="v mono" id="dDetection">No alert selected</span></div>
+            <div class="kv"><span class="k">Confidence</span><span class="v mono" id="dConfidence">—</span></div>
+            <div class="kv"><span class="k">Camera</span><span class="v mono" id="dCamera">—</span></div>
+            <div class="kv"><span class="k">Zone</span><span class="v" id="dZone">—</span></div>
+            <div class="kv"><span class="k">Operator</span><span class="v mono" id="dOperator">Not signed in</span></div>
+            <textarea class="note" id="dNotes" placeholder="Note for the record" aria-label="Operator note"></textarea>
+            <div class="acts">
+              <button class="btn btn-p" id="confirmBtn" disabled>Confirm threat</button>
+              <button class="btn btn-s" id="falseBtn" disabled>False alarm</button>
+            </div>
+            <button class="clip" id="clipBtn" disabled>
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+              <span id="clipLabel">Evidence clip</span>
+            </button>
+            <input type="file" id="clipFile" accept="video/*" hidden>
+            <div class="msg" id="decisionMsg"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- CAMERAS -->
+    <div class="view" id="viewCameras">
+      <div class="vhead">
+        <h1>Cameras</h1><span class="vsub" id="camSub"></span>
+        <div class="chips" id="camFilters">
+          <button class="chip on" data-floor="all">All</button>
+          <button class="chip" data-floor="L2">L2</button>
+          <button class="chip" data-floor="L1">L1</button>
+          <button class="chip" data-floor="B2">B2</button>
+          <button class="chip" data-floor="alerts">With alerts</button>
+        </div>
+      </div>
+      <div class="camgrid" id="camGrid"></div>
+    </div>
+
+    <!-- TRACKS -->
+    <div class="view" id="viewTracks">
+      <div class="vhead">
+        <h1>Tracks</h1><span class="vsub" id="trkSub"></span>
+      </div>
+      <div class="tracks">
+        <div class="trklist" id="trkList"></div>
+        <aside class="trkdetail" id="trkDetail"></aside>
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="view" id="viewAlerts">
+      <div class="vhead">
+        <h1>Alerts</h1><span class="vsub" id="alSub"></span>
+        <div class="chips" id="alFilters">
+          <button class="chip on" data-filter="open">Open</button>
+          <button class="chip" data-filter="reviewed">Reviewed</button>
+          <button class="chip" data-filter="all">All</button>
+        </div>
+      </div>
+      <div class="altable">
+        <div class="alhead">
+          <span>Behaviour</span><span>Zone</span><span>Camera</span><span>Raised</span><span>Severity</span><span style="text-align:right">Review</span>
+        </div>
+        <div id="alRows"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="ftr">
+    <span class="feed"><b id="nodeId">edge</b> · <span id="feedState">Sign in to connect the alert feed</span></span>
+    <span class="r" id="lastSeen">No observations yet</span>
+  </footer>
+</div>
+
+<dialog id="authDialog" aria-label="Session settings">
+  <form class="dlg" method="dialog" id="authForm">
+    <h2>Session</h2>
+    <p>The token must match <code>SMARTSURVEILLANCE_API_TOKEN</code> on the server. It is kept in this tab only.</p>
+    <label for="operatorInput">Operator ID</label>
+    <input id="operatorInput" autocomplete="username" placeholder="e.g. OP-118">
+    <label for="tokenInput">API token</label>
+    <input id="tokenInput" type="password" autocomplete="off" placeholder="bearer token">
+    <div class="err" id="authError"></div>
+    <div class="row">
+      <button class="btn btn-s" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn btn-p" value="connect" id="authSubmit">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  const LEVEL_RANK = {LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3};
+  const LEVEL_COLOUR = {LOW: 'var(--ink3)', MEDIUM: 'var(--sev-high)', HIGH: 'var(--sev-high)', CRITICAL: 'var(--sev-crit)'};
+  const LEVEL_WORD = {LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', CRITICAL: 'Critical'};
+  const VIEWS = ['site', 'cameras', 'tracks', 'alerts'];
+
+  const state = {
+    site: null,
+    alerts: [],
+    tracks: [],
+    selectedId: null,
+    focusedCamera: null,
+    trackId: null,
+    token: sessionStorage.getItem('ss.token') || '',
+    operator: sessionStorage.getItem('ss.operator') || '',
+    socket: null,
+    frameTimer: null,
+    view: 'site',
+    camFilter: 'all',
+    alertFilter: 'open',
+    frameTried: new Set(),
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const humanise = (value) => {
+    const text = String(value ?? '').replace(/[_-]+/g, ' ').trim();
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Threat event';
+  };
+  const timeOf = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString([], {hour12: false}); };
+  const shortId = (value) => String(value || '').replace(/-/g, '').slice(0, 8);
+  const levelOf = (alert) => alert?.threat_assessment?.threat_level || 'HIGH';
+
+  const ago = (iso) => {
+    if (!iso) return null;
+    const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (!Number.isFinite(seconds)) return null;
+    if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s ago`;
+    if (seconds < 5400) return `${Math.round(seconds / 60)} min ago`;
+    return `${Math.round(seconds / 3600)} h ago`;
+  };
+
+  const zoneName = (cameraId) => {
+    const camera = (state.site?.cameras || []).find((item) => item.id === cameraId);
+    if (!camera) return cameraId || '—';
+    const zone = (state.site?.zones || []).find((item) => item.id === camera.zone);
+    return zone ? zone.name : camera.zone;
+  };
+
+  const placeOf = (alert) => {
+    if (!alert) return '—';
+    const named = alert.location_name && alert.location_name !== alert.camera_id;
+    return named ? alert.location_name : zoneName(alert.camera_id);
+  };
+
+  const cameraOf = (id) => (state.site?.cameras || []).find((c) => c.id === id) || null;
+  const currentAlert = () => state.alerts.find((a) => a.alert_id === state.selectedId) || null;
+  const isOpen = (alert) => !alert?.review;
+
+  const focusedCameraId = () => currentAlert()?.camera_id || state.focusedCamera || null;
+
+  function severityFor(cameraId) {
+    let rank = -1, level = null;
+    for (const alert of state.alerts) {
+      if (!isOpen(alert) || alert.camera_id !== cameraId) continue;
+      const value = levelOf(alert);
+      if ((LEVEL_RANK[value] ?? 2) > rank) { rank = LEVEL_RANK[value] ?? 2; level = value; }
+    }
+    return level;
+  }
+
+  function selectedTrack() {
+    const alert = currentAlert();
+    const wanted = alert?.threat_assessment?.global_track_id;
+    if (wanted) {
+      const match = state.tracks.find((t) => t.global_track_id === wanted);
+      if (match) return match;
+    }
+    if (state.trackId) {
+      const chosen = state.tracks.find((t) => t.global_track_id === state.trackId);
+      if (chosen) return chosen;
+    }
+    return state.tracks.slice().sort((a, b) => (b.observations?.length || 0) - (a.observations?.length || 0))[0] || null;
+  }
+
+  /* ---------- site plan ---------- */
+
+  function renderPlan() {
+    const site = state.site;
+    if (!site) return;
+    const plan = site.plan || {width: 922, height: 682};
+    const svg = $('plan');
+    svg.setAttribute('viewBox', `0 0 ${plan.width} ${plan.height}`);
+
+    const selectedCamera = focusedCameraId();
+    const selectedRow = selectedCamera ? cameraOf(selectedCamera) : null;
+    const selectedZone = selectedRow ? selectedRow.zone : null;
+    const track = selectedTrack();
+    // Every observation is drawn, not just the last hop, so the path matches
+    // the track strip and the Tracks detail panel.
+    const observations = track?.observations || [];
+    const parts = [];
+
+    for (const floor of site.floors || []) {
+      parts.push(`<text class="floor" x="2" y="${floor.top + floor.height / 2 + 4}">${esc(floor.label)}</text>`);
+    }
+
+    for (const zone of site.zones || []) {
+      if (zone.kind === 'label') {
+        parts.push(`<text class="zlabel" x="${zone.x}" y="${zone.y + zone.h}">${esc(zone.name)}</text>`);
+        continue;
+      }
+      const corridor = zone.kind === 'corridor';
+      const isSelected = !corridor && zone.id === selectedZone;
+      const fill = corridor ? 'rgba(41,80,96,.10)' : isSelected ? 'rgba(43,127,212,.14)' : 'rgba(41,80,96,.30)';
+      const stroke = corridor ? 'rgba(74,124,143,.36)' : isSelected ? '#2B7FD4' : 'rgba(74,124,143,.62)';
+      parts.push(`<rect x="${zone.x}" y="${zone.y}" width="${zone.w}" height="${zone.h}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`);
+      parts.push(corridor
+        ? `<text class="zcorr" x="${zone.x + 8}" y="${zone.y + 10}">${esc(zone.name)}</text>`
+        : `<text class="zname" x="${zone.x + 8}" y="${zone.y + 17}">${esc(zone.name)}</text>`);
+    }
+
+    const points = observations
+      .map((observation) => ({...observation, camera: cameraOf(observation.camera_id)}))
+      .filter((observation) => observation.camera);
+
+    for (let index = 1; index < points.length; index += 1) {
+      const from = points[index - 1].camera;
+      const to = points[index].camera;
+      parts.push(`<line class="link" x1="${from.x + 4.5}" y1="${from.y + 4.5}" x2="${to.x + 4.5}" y2="${to.y + 4.5}"/>`);
+    }
+    for (const point of points) {
+      parts.push(`<rect class="stop" x="${point.camera.x + 2}" y="${point.camera.y + 2}" width="5" height="5"/>`);
+    }
+    const cappedPoints = points.length <= 3 ? points : [points[0], points[points.length - 1]];
+    for (const point of cappedPoints) {
+      parts.push(`<text class="tcap" x="${point.camera.x + 4.5}" y="${point.camera.y - 20}" text-anchor="middle">${esc(timeOf(point.at))}</text>`);
+    }
+
+    for (const camera of site.cameras || []) {
+      const level = severityFor(camera.id);
+      const isSelected = camera.id === selectedCamera;
+      if (level) parts.push(`<rect x="${camera.x - 12}" y="${camera.y - 1}" width="4" height="9" fill="${LEVEL_COLOUR[level] || 'var(--sev-high)'}"/>`);
+      const glyphStroke = isSelected ? '#7FB2E8' : camera.configured ? 'rgba(233,239,245,.64)' : 'rgba(233,239,245,.40)';
+      parts.push(`<rect x="${camera.x}" y="${camera.y}" width="9" height="9" fill="${isSelected ? '#7FB2E8' : '#141A21'}" stroke="${glyphStroke}" stroke-width="1"${camera.configured || isSelected ? '' : ' stroke-dasharray="2 2"'}/>`);
+      const cls = isSelected ? 'cid sel' : camera.configured ? 'cid' : 'cid off';
+      parts.push(`<text class="${cls}" x="${camera.x + 14}" y="${camera.y + 9}">${esc(camera.id)}</text>`);
+    }
+
+    const latestObs = observations[observations.length - 1];
+    if (latestObs && track) {
+      const camera = cameraOf(latestObs.camera_id);
+      if (camera) {
+        parts.push(`<rect x="${camera.x - 5.5}" y="${camera.y - 5.5}" width="20" height="20" fill="none" stroke="#7FB2E8" stroke-width="2"/>`);
+        parts.push(`<text class="ttag" x="${camera.x - 6}" y="${camera.y + 30}">${esc(shortId(track.global_track_id))}</text>`);
+      }
+    }
+
+    svg.innerHTML = parts.join('');
+    const empty = $('planEmpty');
+    const hasZones = (site.zones || []).length > 0;
+    empty.style.display = hasZones ? 'none' : 'grid';
+    if (!hasZones) empty.textContent = 'No zones in config/config.yaml under `site`.';
+  }
+
+  function renderTrackStrip() {
+    const strip = $('trackStrip');
+    const track = selectedTrack();
+    const observations = track?.observations || [];
+    $('trackRef').textContent = observations.length ? shortId(track.global_track_id) : 'no track selected';
+    if (observations.length < 2) {
+      strip.innerHTML = `<span class="none">No cross-camera track yet. Two observations on different cameras are needed to draw a link.</span>`;
+      return;
+    }
+    const last = observations.length - 1;
+    strip.innerHTML = `<span class="tk">${esc(shortId(track.global_track_id))}</span>` + observations.map((obs, index) => {
+      const chip = `<div class="obs${index === last ? ' on' : ''}"><span class="c">${esc(obs.camera_id)}</span><span class="l">${esc(zoneName(obs.camera_id))}</span><span class="t">${esc(timeOf(obs.at))}</span></div>`;
+      return index === 0 ? chip : `<span class="obs-sep">→</span>${chip}`;
+    }).join('');
+  }
+
+  /* ---------- camera wall (site rail) ---------- */
+
+  function wallCameras() {
+    const site = state.site;
+    if (!site) return [];
+    const ordered = [];
+    const push = (id) => { const cam = cameraOf(id); if (cam && !ordered.includes(cam)) ordered.push(cam); };
+    if (focusedCameraId()) push(focusedCameraId());
+    for (const alert of state.alerts) if (isOpen(alert)) push(alert.camera_id);
+    for (const alert of state.alerts) push(alert.camera_id);
+    for (const cam of site.cameras || []) if (cam.configured) push(cam.id);
+    for (const cam of site.cameras || []) push(cam.id);
+    return ordered.slice(0, 4);
+  }
+
+  function renderWall() {
+    const wall = $('wall');
+    const cameras = wallCameras();
+    $('wallCount').textContent = `${cameras.length} of ${(state.site?.cameras || []).length}`;
+    wall.innerHTML = cameras.map((camera) => {
+      const level = severityFor(camera.id);
+      const isSelected = camera.id === focusedCameraId();
+      const badge = level ? `<span class="sev ${level === 'CRITICAL' ? 'critical' : 'high'}">${LEVEL_WORD[level]}</span>` : '';
+      return `<div class="tile${isSelected ? ' on' : ''}" data-tile="${esc(camera.id)}" role="button" tabindex="0">
+        <div class="frame" data-frame="${esc(camera.id)}"><span class="ph">${!camera.configured ? 'Not configured' : state.token ? 'No frame captured yet' : 'Sign in to view'}</span></div>
+        <span class="tag">${esc(camera.id)}</span>${badge}
+        <span class="z">${esc(zoneName(camera.id))}</span>
+      </div>`;
+    }).join('') || `<div class="tile"><div class="frame"><span class="ph">No cameras in site config</span></div></div>`;
+
+    wall.querySelectorAll('[data-tile]').forEach((tile) => {
+      const open = () => focusCamera(tile.dataset.tile, false);
+      tile.addEventListener('click', open);
+      tile.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+    });
+    paintFrames();
+  }
+
+  /* ---------- frames ---------- */
+
+  function paintFrames() {
+    if (!state.token) return;
+    document.querySelectorAll('[data-frame]').forEach((frame) => {
+      const cameraId = frame.dataset.frame;
+      const camera = cameraOf(cameraId);
+      if (!camera) return;
+      // A configured source may still deliver a frame later, and a pushed still
+      // proves one exists even without a source, so only skip when neither is true.
+      if (!camera.configured && !camera.frame_at) return;
+      // Cameras without a captured frame would 404 on every poll; try once per
+      // /site refresh and only keep polling those that actually have a frame.
+      if (!camera.frame_at && state.frameTried.has(cameraId)) return;
+      state.frameTried.add(cameraId);
+      const src = `/cameras/${encodeURIComponent(cameraId)}/snapshot.jpg?token=${encodeURIComponent(state.token)}&t=${Date.now()}`;
+      const existing = frame.querySelector('img');
+      if (existing) { existing.src = src; return; }
+      const next = new Image();
+      next.alt = `${cameraId} snapshot`;
+      next.onload = () => { frame.innerHTML = ''; frame.appendChild(next); };
+      next.onerror = () => {
+        if (!frame.querySelector('img')) frame.innerHTML = `<span class="ph">${cameraOf(cameraId)?.configured ? 'No frame captured yet' : 'Not configured'}</span>`;
+      };
+      next.src = src;
+    });
+  }
+
+  /* ---------- site alert queue ---------- */
+
+  function renderQueue() {
+    const rows = $('alertRows');
+    const open = state.alerts.filter(isOpen);
+    $('alertCount').textContent = `${open.length} open`;
+    if (!state.token) { rows.innerHTML = `<div class="empty">Alert feed is not connected.</div>`; return; }
+    if (!state.alerts.length) { rows.innerHTML = `<div class="empty">No confirmed alerts in this session.</div>`; return; }
+    rows.innerHTML = state.alerts.map((alert) => {
+      const level = levelOf(alert);
+      return `<button class="arow${alert.alert_id === state.selectedId ? ' on' : ''}${isOpen(alert) ? '' : ' done'}" data-alert="${esc(alert.alert_id)}">
+        <span class="b">${esc(humanise(alert.threat_assessment?.behavior_primitive))}</span>
+        <span class="l">${esc(placeOf(alert))}</span>
+        <span class="t">${esc(timeOf(alert.timestamp))}</span>
+        <span class="s" style="color:${LEVEL_COLOUR[level] || 'var(--ink2)'}">${LEVEL_WORD[level] || level}</span>
+      </button>`;
+    }).join('');
+    rows.querySelectorAll('[data-alert]').forEach((row) => {
+      row.addEventListener('click', () => selectAlert(row.dataset.alert));
+    });
+  }
+
+  /* ---------- decision ---------- */
+
+  function renderDecision() {
+    const alert = currentAlert();
+    const buttons = [$('confirmBtn'), $('falseBtn'), $('clipBtn')];
+    if (alert) {
+      const score = alert.threat_assessment?.confidence_score;
+      $('dDetection').textContent = humanise(alert.threat_assessment?.behavior_primitive);
+      $('dConfidence').textContent = Number.isFinite(score)
+        ? `${Math.round(score * 100)}% · anomaly ${alert.threat_assessment?.is_anomaly ? 'yes' : 'no'}`
+        : '—';
+      $('dCamera').textContent = alert.camera_id || '—';
+      $('dZone').textContent = placeOf(alert);
+      const actionable = Boolean(state.token) && isOpen(alert);
+      buttons.forEach((button) => { button.disabled = !actionable; });
+      if (!isOpen(alert)) {
+        const review = alert.review;
+        $('decisionMsg').textContent = review
+          ? `Reviewed: ${humanise(review.action)}${review.operator_id ? ` by ${review.operator_id}` : ''} at ${timeOf(review.at)}.`
+          : 'This alert is closed.';
+      }
+    } else if (state.focusedCamera) {
+      $('dDetection').textContent = 'No alert on this camera';
+      $('dConfidence').textContent = '—';
+      $('dCamera').textContent = state.focusedCamera;
+      $('dZone').textContent = zoneName(state.focusedCamera);
+      buttons.forEach((button) => { button.disabled = true; });
+      $('decisionMsg').textContent = '';
+    } else {
+      $('dDetection').textContent = 'No alert selected';
+      $('dConfidence').textContent = '—';
+      $('dCamera').textContent = '—';
+      $('dZone').textContent = '—';
+      buttons.forEach((button) => { button.disabled = true; });
+    }
+    $('dOperator').textContent = state.operator || 'Not signed in';
+    $('clipLabel').textContent = `Evidence clip · ${state.site?.limits?.max_clip_size_mb || 250} MB limit`;
+  }
+
+  /* ---------- cameras view ---------- */
+
+  function renderCameras() {
+    const grid = $('camGrid');
+    const site = state.site;
+    if (!site) return;
+    const cameras = (site.cameras || []).slice().sort((a, b) => {
+      const rankA = LEVEL_RANK[severityFor(a.id)] ?? -1;
+      const rankB = LEVEL_RANK[severityFor(b.id)] ?? -1;
+      if (rankA !== rankB) return rankB - rankA;
+      return String(a.floor || '').localeCompare(String(b.floor || '')) || String(a.id).localeCompare(String(b.id));
+    });
+    const floor = state.camFilter;
+    const shown = cameras.filter((camera) => {
+      if (floor === 'all') return true;
+      if (floor === 'alerts') return Boolean(severityFor(camera.id));
+      return camera.floor === floor;
+    });
+    const configured = cameras.filter((c) => c.configured).length;
+    const withFrames = cameras.filter((c) => c.frame_at).length;
+    $('camSub').textContent = `${cameras.length} on site · ${withFrames} with frames · ${configured} configured`;
+
+    if (!cameras.length) {
+      grid.innerHTML = `<div class="emptybig">No cameras in the <code>site</code> block of config/config.yaml.</div>`;
+      return;
+    }
+    if (!shown.length) {
+      grid.innerHTML = `<div class="emptybig">No cameras match this filter.</div>`;
+      return;
+    }
+    grid.innerHTML = shown.map((camera) => {
+      const level = severityFor(camera.id);
+      const badge = level ? `<span class="sev ${level === 'CRITICAL' ? 'critical' : 'high'}">${LEVEL_WORD[level]}</span>` : '';
+      const frames = camera.frame_at ? `frame ${ago(camera.frame_at)}` : 'no frame';
+      return `<button class="camtile${camera.id === focusedCameraId() ? ' on' : ''}" data-cam="${esc(camera.id)}">
+        <div class="frame" data-frame="${esc(camera.id)}"><span class="ph">${state.token ? (camera.configured ? 'No frame captured yet' : 'Not configured') : 'Sign in to view'}</span></div>
+        <span class="tag">${esc(camera.id)}</span>${badge}
+        <span class="meta"><span class="z">${esc(zoneName(camera.id))}</span><span class="f">${esc(camera.floor || '—')} · ${esc(frames)}</span></span>
+      </button>`;
+    }).join('');
+    grid.querySelectorAll('[data-cam]').forEach((tile) => tile.addEventListener('click', () => focusCamera(tile.dataset.cam, true)));
+    paintFrames();
+  }
+
+  function focusCamera(cameraId, goToSite) {
+    state.focusedCamera = cameraId;
+    const newest = state.alerts.find((a) => a.camera_id === cameraId);
+    // Drop the previous selection, otherwise the old alert keeps owning the plan.
+    state.selectedId = newest ? newest.alert_id : null;
+    if (goToSite) setView('site');
+    else refresh();
+  }
+
+  /* ---------- tracks view ---------- */
+
+  function renderTracks() {
+    const list = $('trkList');
+    const detail = $('trkDetail');
+    const tracks = state.tracks.slice().sort((a, b) => {
+      const la = a.observations?.[a.observations.length - 1]?.at || '';
+      const lb = b.observations?.[b.observations.length - 1]?.at || '';
+      return String(lb).localeCompare(String(la));
+    });
+    const maxAge = state.site?.tracking?.max_track_age_seconds ?? 8;
+    $('trkSub').textContent = tracks.length
+      ? `${tracks.length} tracked ${tracks.length === 1 ? 'identity' : 'identities'}`
+      : 'no tracked identities';
+
+    if (!tracks.length) {
+      list.innerHTML = `<div class="emptybig">No tracks yet. A cross-camera identity appears here once the tracker binds a person across cameras — that needs <code>reid_onnx_model</code> or <code>tracking.camera_transitions</code>, and both are currently unset.</div>`;
+      detail.innerHTML = `<div class="t">Track detail</div><div class="emptybig">Select a track to see where it was observed.</div>`;
+      return;
+    }
+
+    const active = tracks.find((t) => t.global_track_id === state.trackId) || tracks[0];
+    state.trackId = active.global_track_id;
+    const observations = active.observations || [];
+
+    const rowsHtml = tracks.map((track) => {
+      const obs = track.observations || [];
+      const last = obs[obs.length - 1];
+      const activeNow = last && (Date.now() - new Date(last.at).getTime()) / 1000 <= maxAge;
+      return `<button class="trkrow${track.global_track_id === state.trackId ? ' on' : ''}" data-track="${esc(track.global_track_id)}">
+        <span class="id">${activeNow ? '<span class="dotl"></span>' : ''}${esc(shortId(track.global_track_id))}</span>
+        <span class="chain">
+          <span class="cams">${esc(obs.map((o) => o.camera_id).join(' → ') || 'no observations')}</span>
+          <span class="locs">${esc(obs.map((o) => zoneName(o.camera_id)).join(' · ') || '—')}</span>
+        </span>
+        <span class="last">${esc(last ? timeOf(last.at) : '—')}</span>
+        <span class="n">${obs.length} obs</span>
+      </button>`;
+    }).join('');
+
+    const activeCount = tracks.filter((track) => {
+      const last = (track.observations || []).slice(-1)[0];
+      return last && (Date.now() - new Date(last.at).getTime()) / 1000 <= maxAge;
+    }).length;
+    const singleCount = tracks.filter((track) => (track.observations || []).length === 1).length;
+
+    list.innerHTML = `<div class="trkhead"><span>Track</span><span>Observed on</span><span class="rr">Last seen</span><span class="rr">Obs</span></div>`
+      + rowsHtml
+      + `<div class="trkfoot"><span>${activeCount} active now · ${singleCount} single-observation</span><span class="r">${tracks.length} tracks</span></div>`;
+    list.querySelectorAll('[data-track]').forEach((row) => {
+      row.addEventListener('click', () => { state.trackId = row.dataset.track; renderTracks(); });
+    });
+
+    const last = observations[observations.length - 1];
+    const lastMs = last ? new Date(last.at).getTime() : 0;
+    const isActive = last && (Date.now() - lastMs) / 1000 <= maxAge;
+    const gaps = observations.length - 1;
+    detail.innerHTML = `<div class="t">Track detail</div>
+      <div class="idbig">${esc(shortId(active.global_track_id))}</div>
+      <div class="state">${isActive ? 'Active now' : `Idle · last seen ${esc(ago(last?.at) || '—')}`} · ${observations.length} ${observations.length === 1 ? 'observation' : 'observations'}${gaps > 0 ? ` across ${gaps + 1} cameras` : ' on one camera'}</div>
+      <div style="margin-top:14px">${observations.map((obs, index, all) => {
+        const previous = all[index - 1];
+        const delta = previous ? Math.round((new Date(obs.at) - new Date(previous.at)) / 1000) : null;
+        const isLatest = index === all.length - 1;
+        const deltaText = delta === null ? 'first observation' : `+${delta} s after previous camera`;
+        return `<div class="obsnode${isLatest ? ' last' : ''}">
+          <span class="tm">${esc(timeOf(obs.at))}</span>
+          <span class="rail"><span class="sq"></span>${isLatest ? '' : '<span class="ln"></span>'}</span>
+          <span class="obsbody"><span class="cam">${esc(obs.camera_id)}</span>
+            <span class="zone" style="display:block">${esc(zoneName(obs.camera_id))}</span>
+            <span class="delta" style="display:block">${isLatest ? (delta === null ? 'latest observation' : `${deltaText} · latest`) : deltaText}</span></span>
+        </div>`;
+      }).join('')}</div>
+      ${observations.length === 1 ? '<div class="emptybig" style="padding:14px 0 0">Only one camera has seen this identity, so there is no cross-camera link to draw.</div>' : ''}
+      <div class="planactions"><button class="ghost" id="trkToPlan">Show on plan</button><button class="ghost" id="trkToAlerts">Alerts on this track</button></div>`;
+    const toPlan = $('trkToPlan');
+    if (toPlan) toPlan.addEventListener('click', () => setView('site'));
+    const toAlerts = $('trkToAlerts');
+    if (toAlerts) toAlerts.addEventListener('click', () => {
+      const match = state.alerts.find(
+        (alert) => alert.threat_assessment?.global_track_id === state.trackId);
+      if (!match) {
+        toAlerts.textContent = 'No alerts on this track';
+        setTimeout(() => { toAlerts.textContent = 'Alerts on this track'; }, 1800);
+        return;
+      }
+      state.alertFilter = 'all';
+      document.querySelectorAll('#alFilters .chip').forEach(
+        (chip) => chip.classList.toggle('on', chip.dataset.filter === 'all'));
+      selectAlert(match.alert_id);
+      setView('alerts');
+    });
+  }
+
+  /* ---------- alerts view (review queue) ---------- */
+
+  function renderAlertsTable() {
+    const body = $('alRows');
+    const filter = state.alertFilter;
+    const shown = state.alerts.filter((alert) => {
+      if (filter === 'open') return isOpen(alert);
+      if (filter === 'reviewed') return !isOpen(alert);
+      return true;
+    });
+    $('alSub').textContent = `${state.alerts.length} in session · ${state.alerts.filter(isOpen).length} open`;
+
+    if (!state.token) { body.innerHTML = `<div class="emptybig">Connect the alert feed to review alerts.</div>`; return; }
+    if (!state.alerts.length) { body.innerHTML = `<div class="emptybig">No confirmed alerts in this session. Alerts appear after the confirmation gate sees the same behaviour repeated inside its window.</div>`; return; }
+    if (!shown.length) { body.innerHTML = `<div class="emptybig">Nothing in this filter.</div>`; return; }
+
+    body.innerHTML = shown.map((alert) => {
+      const level = levelOf(alert);
+      const review = alert.review;
+      const cell = review
+        ? `<span class="revtxt">${esc(humanise(review.action))}${review.operator_id ? ` · ${esc(review.operator_id)}` : ''}</span>`
+        : `<span class="revtxt"></span><button class="mini p" data-act="confirmed_threat" data-id="${esc(alert.alert_id)}">Confirm</button><button class="mini" data-act="false_alarm" data-id="${esc(alert.alert_id)}">False alarm</button>`;
+      return `<div class="alrow${alert.alert_id === state.selectedId ? ' on' : ''}" data-row="${esc(alert.alert_id)}">
+        <span class="beh">${esc(humanise(alert.threat_assessment?.behavior_primitive))}</span>
+        <span class="zon">${esc(placeOf(alert))}</span>
+        <span class="camid">${esc(alert.camera_id || '—')}</span>
+        <span class="tm">${esc(timeOf(alert.timestamp))}</span>
+        <span class="sev" style="color:${LEVEL_COLOUR[level] || 'var(--ink2)'}">${LEVEL_WORD[level] || level}</span>
+        <span class="reviewcell">${cell}</span>
+      </div>`;
+    }).join('');
+
+    body.querySelectorAll('[data-row]').forEach((row) => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('[data-act]')) return;
+        selectAlert(row.dataset.row);
+      });
+    });
+    body.querySelectorAll('[data-act]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        actOnAlert(button.dataset.id, button.dataset.act, null);
+      });
+    });
+
+    const openCount = state.alerts.filter(isOpen).length;
+    body.insertAdjacentHTML('beforeend',
+      `<div class="alfoot"><span>${openCount} open · ${state.alerts.length - openCount} reviewed</span>`
+      + `<span class="r">${state.alerts.length} in session</span></div>`);
+  }
+
+  /* ---------- shared state changes ---------- */
+
+  function selectAlert(alertId) {
+    state.selectedId = alertId;
+    if (alertId) state.focusedCamera = currentAlert()?.camera_id || state.focusedCamera;
+    renderQueue();
+    renderDecision();
+    renderPlan();
+    renderWall();
+    renderTrackStrip();
+    renderCameras();
+    renderAlertsTable();
+  }
+
+  function refresh() {
+    renderDecision();
+    renderPlan();
+    renderTrackStrip();
+    renderWall();
+    renderQueue();
+    renderCameras();
+    renderTracks();
+    renderAlertsTable();
+  }
+
+  /* ---------- data ---------- */
+
+  async function loadSite() {
+    try {
+      const response = await fetch('/site', {cache: 'no-store'});
+      if (!response.ok) throw new Error(`site ${response.status}`);
+      state.site = await response.json();
+      // Only re-attempt cameras that have since gained a frame, so cameras with
+      // no producer stop being polled (and stop filling the server log with 404s).
+      for (const camera of state.site.cameras || []) {
+        if (camera.frame_at) state.frameTried.delete(camera.id);
+      }
+      $('siteName').textContent = state.site.name || 'Site';
+      $('nodeId').textContent = state.site.node_id || 'edge';
+      document.title = `Sentinel · ${state.site.name || 'Site'}`;
+      refresh();
+    } catch (error) {
+      $('planEmpty').style.display = 'grid';
+      $('planEmpty').textContent = `Could not load /site — ${error.message}`;
+    }
+  }
+
+  async function authorisedFetch(path) {
+    const response = await fetch(path, {headers: {Authorization: `Bearer ${state.token}`}, cache: 'no-store'});
+    if (response.status === 401) throw new Error('Token rejected');
+    if (!response.ok) throw new Error(`${path} returned ${response.status}`);
+    return response.json();
+  }
+
+  async function loadFeed() {
+    if (!state.token) return;
+    const [alerts, tracks] = await Promise.all([
+      authorisedFetch('/dashboard/alerts'),
+      authorisedFetch('/dashboard/tracks'),
+    ]);
+    state.alerts = alerts.alerts || [];
+    state.tracks = tracks.tracks || [];
+    if (!state.alerts.some((a) => a.alert_id === state.selectedId)) {
+      state.selectedId = state.alerts[0]?.alert_id || null;
+    }
+    if (state.selectedId) state.focusedCamera = currentAlert()?.camera_id || state.focusedCamera;
+    refresh();
+    updateLastSeen();
+  }
+
+  function updateLastSeen() {
+    const track = selectedTrack();
+    const observations = track?.observations || [];
+    const latest = observations[observations.length - 1];
+    $('lastSeen').textContent = latest ? `Last observation ${timeOf(latest.at)}` : 'No observations yet';
+  }
+
+  function connectSocket() {
+    if (state.socket || !state.token) return;
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(`${protocol}//${location.host}/ws/alerts`, ['bearer', state.token]);
+    socket.onopen = () => { $('feedState').textContent = 'Alert feed connected'; $('connectLabel').textContent = 'Connected'; };
+    socket.onmessage = (event) => {
+      try {
+        const alert = JSON.parse(event.data);
+        if (state.alerts.some((a) => a.alert_id === alert.alert_id)) return;
+        state.alerts.unshift(alert);
+        if (!state.selectedId) { selectAlert(alert.alert_id); return; }
+        refresh();
+      } catch { /* ignore malformed frames */ }
+    };
+    socket.onclose = () => {
+      state.socket = null;
+      $('feedState').textContent = 'Alert feed disconnected';
+      $('connectLabel').textContent = 'Connect feed';
+    };
+    state.socket = socket;
+  }
+
+  async function signIn(operator, token) {
+    state.operator = operator;
+    state.token = token;
+    sessionStorage.setItem('ss.operator', operator);
+    sessionStorage.setItem('ss.token', token);
+    $('operatorBtn').textContent = operator || 'Not signed in';
+    $('dOperator').textContent = operator || 'Not signed in';
+    $('operatorInput').value = operator;
+    $('tokenInput').value = token;
+    $('feedState').textContent = 'Connecting…';
+    await loadFeed();
+    connectSocket();
+    $('connectLabel').textContent = 'Connected';
+    $('feedState').textContent = 'Alert feed connected';
+    paintFrames();
+  }
+
+  async function actOnAlert(alertId, action, noteNode) {
+    if (!alertId || !state.token) return;
+    const alert = state.alerts.find((a) => a.alert_id === alertId);
+    const message = $('decisionMsg');
+    if (message) message.textContent = 'Recording…';
+    try {
+      const response = await fetch(`/alerts/${encodeURIComponent(alertId)}/action`, {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${state.token}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action,
+          operator_id: state.operator || 'unknown',
+          notes: (noteNode?.value || '').trim() || null,
+        }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || `Request failed (${response.status})`);
+      if (alert) alert.review = {action, operator_id: state.operator || 'unknown', at: new Date().toISOString()};
+      if (message) message.textContent = `Recorded: ${humanise(action)}.`;
+      selectAlert(state.selectedId);
+    } catch (error) {
+      if (message) message.textContent = error.message;
+    }
+  }
+
+  async function uploadClip(file) {
+    const alert = currentAlert();
+    if (!alert || !state.token || !file) return;
+    $('clipLabel').textContent = 'Uploading…';
+    const form = new FormData();
+    form.append('file', file, file.name);
+    try {
+      const response = await fetch(`/alerts/${encodeURIComponent(alert.alert_id)}/clip`, {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${state.token}`},
+        body: form,
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Upload failed (${response.status})`);
+      $('clipLabel').textContent = `Clip saved · ${Math.round((payload.size_bytes || 0) / 1024)} KB`;
+    } catch (error) {
+      $('clipLabel').textContent = `Evidence clip · ${error.message}`;
+    } finally {
+      $('clipFile').value = '';
+    }
+  }
+
+  /* ---------- views ---------- */
+
+  function setView(view) {
+    if (!VIEWS.includes(view)) view = 'site';
+    state.view = view;
+    document.querySelectorAll('.nav-item').forEach((button) => {
+      const on = button.dataset.view === view;
+      button.classList.toggle('on', on);
+      if (on) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.view').forEach((element) => {
+      element.classList.toggle('on', element.id === `view${view.charAt(0).toUpperCase()}${view.slice(1)}`);
+    });
+    if (location.hash.slice(1) !== view) history.replaceState(null, '', `#${view}`);
+    refresh();
+  }
+
+  /* ---------- wiring ---------- */
+
+  $('nav').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-view]');
+    if (button) setView(button.dataset.view);
+  });
+
+  $('camFilters').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-floor]');
+    if (!chip) return;
+    state.camFilter = chip.dataset.floor;
+    document.querySelectorAll('#camFilters .chip').forEach((item) => item.classList.toggle('on', item === chip));
+    renderCameras();
+  });
+
+  $('alFilters').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-filter]');
+    if (!chip) return;
+    state.alertFilter = chip.dataset.filter;
+    document.querySelectorAll('#alFilters .chip').forEach((item) => item.classList.toggle('on', item === chip));
+    renderAlertsTable();
+  });
+
+  $('operatorBtn').addEventListener('click', () => $('authDialog').showModal());
+  $('connectBtn').addEventListener('click', () => $('authDialog').showModal());
+  $('authBtn').addEventListener('click', () => $('authDialog').showModal());
+
+  $('authForm').addEventListener('submit', async (event) => {
+    if (event.submitter && event.submitter.value === 'cancel') return;
+    event.preventDefault();
+    const operator = $('operatorInput').value.trim();
+    const token = $('tokenInput').value.trim();
+    if (!token) { $('authError').textContent = 'A token is required.'; return; }
+    try {
+      $('authError').textContent = '';
+      await signIn(operator, token);
+      $('authDialog').close();
+    } catch (error) {
+      $('authError').textContent = error.message;
+    }
+  });
+
+  $('authDialog').addEventListener('close', () => { if (!state.token) $('tokenInput').value = ''; });
+
+  $('confirmBtn').addEventListener('click', () => actOnAlert(state.selectedId, 'confirmed_threat', $('dNotes')));
+  $('falseBtn').addEventListener('click', () => actOnAlert(state.selectedId, 'false_alarm', $('dNotes')));
+  $('clipBtn').addEventListener('click', () => $('clipFile').click());
+  $('clipFile').addEventListener('change', (event) => uploadClip(event.target.files?.[0]));
+  $('refreshBtn').addEventListener('click', paintFrames);
+
+  window.addEventListener('hashchange', () => setView(location.hash.slice(1) || 'site'));
+  window.addEventListener('beforeunload', () => { if (state.socket) state.socket.close(); });
+
+  (async function boot() {
+    $('operatorInput').value = state.operator;
+    $('tokenInput').value = state.token;
+    if (state.operator) { $('operatorBtn').textContent = state.operator; $('dOperator').textContent = state.operator; }
+    await loadSite();
+    if (state.token) {
+      try { await signIn(state.operator, state.token); }
+      catch (error) { $('feedState').textContent = error.message; }
+    }
+    setView(location.hash.slice(1) || 'site');
+    state.frameTimer = setInterval(paintFrames, 4000);
+    setInterval(() => { loadSite(); }, 30000);
+  })();
+})();
+</script>
+</body>
+</html>

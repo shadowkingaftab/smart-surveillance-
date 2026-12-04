@@ -7,7 +7,17 @@ mediapipe>=0.10.14
 fastapi>=0.115
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9
+
+# Phase 2 edge pipeline dependencies
+scipy>=1.11            # Hungarian algorithm in ByteTrack (optional, greedy fallback if absent)
+
+# Optional queue backends for FrameSerializer
+# redis>=5.0           # uncomment for Redis queue backend
+# pyzmq>=25.0          # uncomment for ZeroMQ queue backend
+
 # Optional, only needed for prune_pytorch_channels:
 # torch>=2.2
 # torch-pruning>=1.4
-# Optional model export tooling: ultralytics>=8.2
+
+# Optional model export tooling:
+# ultralytics>=8.2

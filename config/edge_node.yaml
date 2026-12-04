@@ -1,0 +1,78 @@
+# Edge node configuration — one file per physical edge device.
+# Override inference/tracking/budget defaults from config.yaml here so each
+# camera site can be tuned independently without touching the central config.
+
+edge:
+  node_id: edge-01
+  frame_buffer_size: 4          # max queued frames before oldest is dropped
+  reconnect_delay_seconds: 2.0
+
+cameras: []
+# Example:
+# cameras:
+#   - id: lobby
+#     source: rtsp://user:password@192.168.1.10/stream1
+#     fallback_sources: [0]        # local webcam index as fallback
+
+inference:
+  # ONNX model paths relative to the project root (or absolute).
+  yolo_onnx_model: models/yolov8n.onnx
+  pose_onnx_model: models/rtmpose_tiny.onnx   # RTMPose-tiny top-down, 256x192
+  reid_onnx_model: null                        # optional Re-ID encoder
+
+  input_size: 640                              # detector square input side
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  output_format: auto                          # auto | yolov5 | yolov8 | yolo_nms
+  providers: [CPUExecutionProvider]            # CUDAExecutionProvider for GPU boxes
+
+  # COCO → schema class mapping.  Add weapon class ids for custom weights.
+  # Format: {<coco_id>: <schema_label>}
+  # Default COCO ids (0=person, 1=bicycle, 2=car, 3=motorcycle, 5=bus, 7=truck)
+  # are always mapped; entries here extend or override that default set.
+  coco_class_override: {}
+  # e.g.:
+  # coco_class_override:
+  #   43: knife
+  #   76: gun
+
+tracking:
+  # ByteTrack per-camera parameters
+  max_age_frames: 30         # frames before a lost track is closed
+  min_hits: 3                # minimum consecutive detections to confirm a track
+  iou_threshold: 0.3         # IoU threshold for track–detection association
+
+activity:
+  # Top-down crop scheduler — budget guard
+  max_pose_crops_per_frame: 5     # K: max persons analysed per frame
+  pose_input_width: 192
+  pose_input_height: 256
+  # Per-frame time budget for ALL pose crops combined (ms).
+  # If the K crops would exceed this, reduce K and mark skipped tracks pose_stale.
+  pose_budget_ms: 20.0
+
+budgets:
+  # Per-frame stage time budgets (ms). Measured baseline replaces these after
+  # running bench/rtsp_benchmark.py for the first time.
+  decode_letterbox_ms: 10.0
+  detector_ms: 25.0
+  tracker_ms: 2.0
+  pose_ms: 20.0
+  serializer_ms: 2.0
+  total_target_ms: 60.0          # p95 target at ≥ 15 FPS per camera
+
+queue:
+  # Set backend to "redis" or "zeromq".
+  backend: zeromq              # default: in-process (no external broker needed)
+  # Redis stream name or ZeroMQ endpoint, used only when backend is not "none".
+  redis_stream: frame_metadata
+  redis_url: redis://localhost:6379
+  zeromq_endpoint: tcp://localhost:5555
+  # Maximum JSON messages queued in the in-process (Python) publish queue.
+  in_process_maxsize: 256
+
+metrics:
+  # Prometheus /metrics endpoint exposed on the edge node.
+  enabled: true
+  host: "0.0.0.0"
+  port: 9100

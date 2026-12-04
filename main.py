@@ -1,6 +1,7 @@
 """Start configured edge camera feeds."""
 
 import logging
+import os
 import signal
 import threading
 
@@ -8,6 +9,7 @@ from config.config_loader import load_config
 from edge.ai_inference import (
     ActivityAnalyzer, CameraInferenceWorker, EdgeInferencePipeline, ReIdEncoder, YoloDetector,
 )
+from edge.ai_inference.snapshot_publisher import SnapshotPublisher
 from edge.camera_ingestion import CameraProcessor
 
 
@@ -53,7 +55,14 @@ def main() -> None:
     signal.signal(signal.SIGINT, lambda *_: shutdown.set())
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, lambda *_: shutdown.set())
-    workers = [CameraInferenceWorker(camera, pipelines[camera.camera_id]) for camera in cameras]
+    token_variable = config.get("feedback_loop", {}).get(
+        "token_environment_variable", "SMARTSURVEILLANCE_API_TOKEN")
+    publisher = SnapshotPublisher.from_config(config, os.getenv(token_variable))
+    if publisher is None:
+        logging.getLogger(__name__).info("Snapshot publishing is off; the screen will show no stills")
+    workers = [
+        CameraInferenceWorker(camera, pipelines[camera.camera_id], publisher) for camera in cameras
+    ]
     try:
         for camera in cameras:
             camera.start()

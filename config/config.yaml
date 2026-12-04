@@ -2,6 +2,14 @@ edge:
   node_id: edge-01
   frame_buffer_size: 2
   reconnect_delay_seconds: 2.0
+  # Push the latest frame to the central service so the operations screen can
+  # show a still per camera. Requires SMARTSURVEILLANCE_API_TOKEN at the edge.
+  snapshot_publish:
+    enabled: true
+    central_api_url: http://127.0.0.1:8000
+    interval_seconds: 1.0
+    max_width: 960
+    jpeg_quality: 70
 cameras: []
 # Example camera entry: {id: lobby, source: rtsp://user:password@host/stream, fallback_sources: [0]}
 inference:
@@ -19,7 +27,12 @@ tracking:
   max_track_age_seconds: 8
   cross_camera_max_seconds: 90
   appearance_similarity_threshold: 0.78
-  camera_transitions: {}
+  # Cameras a track may legitimately move between. Empty means "any pair",
+  # subject to the appearance gate. A non-empty map acts as an allow-list.
+  camera_transitions:
+    C-03: [C-04]
+    C-04: [C-07]
+  # Derived from `site.zones` when left empty; keep explicit entries to override.
   camera_zones: {}
 threat_assessment:
   loiter_seconds: 180
@@ -37,3 +50,46 @@ feedback_loop:
   directory: feedback
   max_clip_size_mb: 250
   token_environment_variable: SMARTSURVEILLANCE_API_TOKEN
+
+# Spatial model drawn by the operations screen. Coordinates are pixels inside a
+# `plan.width` x `plan.height` box, origin at the top-left, so the plan can be one
+# authoritative picture of the site instead of being guessed from camera names.
+# Camera ids that are absent from `cameras:` above are drawn as unconfigured, not online.
+site:
+  name: Northgate Mall
+  plan:
+    width: 922
+    height: 682
+  floors:
+    - {id: L2, label: L2, top: 0, height: 148}
+    - {id: L1, label: L1, top: 186, height: 260}
+    - {id: B2, label: B2, top: 462, height: 200}
+  zones:
+    - {id: atrium_l2, name: Atrium L2, floor: L2, x: 32, y: 0, w: 540, h: 148}
+    - {id: rooftop_stair, name: Rooftop Stair, floor: L2, x: 584, y: 0, w: 178, h: 148}
+    - {id: unassigned_l2, name: Unassigned, floor: L2, x: 774, y: 66, w: 148, h: 20, kind: label}
+    - {id: concourse, name: Concourse, floor: L1, x: 32, y: 160, w: 890, h: 14, kind: corridor}
+    - {id: atrium_l1, name: Atrium L1, floor: L1, x: 32, y: 186, w: 290, h: 120}
+    - {id: east_escalators, name: East Escalators, floor: L1, x: 334, y: 186, w: 168, h: 120}
+    - {id: west_concourse, name: West Concourse, floor: L1, x: 514, y: 186, w: 168, h: 120}
+    - {id: food_court, name: Food Court, floor: L1, x: 694, y: 186, w: 228, h: 120}
+    - {id: south_entrance, name: South Entrance, floor: L1, x: 32, y: 318, w: 190, h: 128}
+    - {id: ticket_desk, name: Ticket Desk, floor: L1, x: 234, y: 318, w: 154, h: 128}
+    - {id: service_corridor, name: Service Corridor, floor: L1, x: 400, y: 318, w: 222, h: 128}
+    - {id: unassigned_l1, name: Unassigned, floor: L1, x: 634, y: 372, w: 148, h: 20, kind: label}
+    - {id: parking_b2, name: Parking B2, floor: B2, x: 32, y: 462, w: 420, h: 200}
+    - {id: car_park_ramp, name: Car Park Ramp, floor: B2, x: 464, y: 462, w: 208, h: 200}
+    - {id: loading_bay, name: Loading Bay, floor: B2, x: 684, y: 462, w: 238, h: 200}
+  cameras:
+    - {id: C-01, zone: atrium_l1, x: 192, y: 254}
+    - {id: C-02, zone: atrium_l2, x: 392, y: 70}
+    - {id: C-03, zone: east_escalators, x: 372, y: 254}
+    - {id: C-04, zone: west_concourse, x: 578, y: 254}
+    - {id: C-05, zone: parking_b2, x: 292, y: 554}
+    - {id: C-06, zone: loading_bay, x: 802, y: 554}
+    - {id: C-07, zone: food_court, x: 792, y: 254}
+    - {id: C-08, zone: south_entrance, x: 92, y: 378}
+    - {id: C-09, zone: service_corridor, x: 478, y: 378}
+    - {id: C-10, zone: rooftop_stair, x: 632, y: 70}
+    - {id: C-11, zone: ticket_desk, x: 288, y: 378}
+    - {id: C-12, zone: car_park_ramp, x: 562, y: 554}

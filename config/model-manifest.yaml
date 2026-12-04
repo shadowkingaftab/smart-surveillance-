@@ -1,0 +1,31 @@
+# Model artifact manifest — SHA-256 fingerprints of every ONNX file shipped
+# with this release.  The pipeline verifies these at startup; a mismatch causes
+# an immediate hard failure so a corrupted or swapped model is never silently used.
+#
+# Generate / update an entry:
+#   python -c "import hashlib, sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" models/yolov8n.onnx
+#
+# Fields:
+#   path   — path relative to the project root (matches config/edge_node.yaml)
+#   sha256 — lowercase hex digest of the file at release time
+#   size_bytes — optional sanity check; set to 0 to skip the size check
+
+models:
+  - name: yolov8n_detector
+    path: models/yolov8n.onnx
+    sha256: ""          # populate after exporting the model
+    size_bytes: 0
+
+  - name: rtmpose_tiny_pose
+    path: models/rtmpose_tiny.onnx
+    sha256: ""
+    size_bytes: 0
+
+  - name: reid_encoder
+    path: models/reid_encoder.onnx
+    sha256: ""
+    size_bytes: 0
+    optional: true      # pipeline starts without this model if sha256 is empty
+
+# Schema version — bump when the manifest format itself changes.
+manifest_version: 1
